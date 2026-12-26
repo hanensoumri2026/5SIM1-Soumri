@@ -1,0 +1,16 @@
+# Variante : compilation Maven DANS Docker (pas besoin de mvn sur la machine)
+FROM maven:3.9-eclipse-temurin-17 AS build
+WORKDIR /build
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline
+COPY src ./src
+RUN mvn -B -DskipTests clean package
+
+FROM eclipse-temurin:17-jre-alpine
+RUN addgroup -S spring && adduser -S spring -G spring
+USER spring:spring
+WORKDIR /app
+COPY --from=build /build/target/*.jar app.jar
+ENV SERVER_PORT=8089
+EXPOSE 8089
+ENTRYPOINT ["java","-jar","/app/app.jar"]
