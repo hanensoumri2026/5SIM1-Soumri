@@ -96,23 +96,22 @@ pipeline {
 
         stage('Quality Gate') {
             steps {
-                withSonarQubeEnv('sonarqube') { script {
-                    def status = 'NONE'
-                    timeout(time: 5, unit: 'MINUTES') {
-                        waitUntil(initialRecurrencePeriod: 10000) {
-                            status = sh(returnStdout: true, script: '''
-                                curl -s -u "$SONAR_AUTH_TOKEN:" "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=${SONAR_KEY}" \
-                                  | sed -n 's/.*"status":"\([A-Z_]*\)".*/\1/p' | head -n1
-                            ''').trim()
-                            echo "Quality Gate status: ${status}"
-                            return status in ['OK', 'ERROR', 'WARN']
+                withSonarQubeEnv('sonarqube') {
+                    script {
+                        def status = 'NONE'
+                        timeout(time: 5, unit: 'MINUTES') {
+                            waitUntil(initialRecurrencePeriod: 10000) {
+                                status = sh(returnStdout: true, script: 'curl -s -u "$SONAR_AUTH_TOKEN:" "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=$SONAR_KEY" | jq -r .projectStatus.status').trim()
+                                echo "Quality Gate status: ${status}"
+                                return (status == 'OK' || status == 'ERROR' || status == 'WARN')
+                            }
+                        }
+                        if (status == 'ERROR') {
+                            currentBuild.result = 'UNSTABLE'
+                            echo 'Quality Gate en echec - build marque UNSTABLE'
                         }
                     }
-                    if (status == 'ERROR') {
-                        currentBuild.result = 'UNSTABLE'
-                        echo '⚠️ Quality Gate en échec – build marqué UNSTABLE'
-                    }
-                } }
+                }
             }
         }
 
